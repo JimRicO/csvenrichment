@@ -1,4 +1,4 @@
-import { Database, Zap, BookOpen } from "lucide-react";
+import { Database, Zap, BookOpen, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "./ui/button";
@@ -28,6 +28,16 @@ const Header = () => {
                 Docs
               </Button>
             </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-2"
+              onClick={() => window.location.reload()}
+              title="Reload to get the latest version"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Reload
+            </Button>
             <ThemeToggle />
           </div>
         </div>
