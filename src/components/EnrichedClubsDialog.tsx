@@ -16,6 +16,8 @@ import {
   Facebook, Twitter, Linkedin, Loader2, Dna
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import TranslationControls from "./analysis/TranslationControls";
+import { CLUB_TRANSLATION_FIELDS, useAnalysisTranslation } from "@/hooks/useAnalysisTranslation";
 
 interface RecentActivity {
   title: string;
@@ -128,7 +130,9 @@ const EnrichedClubsDialog = ({ jobId, open, onOpenChange }: EnrichedClubsDialogP
   const { toast } = useToast();
   const [clubs, setClubs] = useState<EnrichedClub[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedClub, setSelectedClub] = useState<EnrichedClub | null>(null);
+  const [originalClub, setSelectedClub] = useState<EnrichedClub | null>(null);
+  const translation = useAnalysisTranslation(originalClub, CLUB_TRANSLATION_FIELDS);
+  const selectedClub = translation.displayed;
   const [citationsOpen, setCitationsOpen] = useState(false);
   const [analyzingClubId, setAnalyzingClubId] = useState<string | null>(null);
 
@@ -318,7 +322,7 @@ const EnrichedClubsDialog = ({ jobId, open, onOpenChange }: EnrichedClubsDialogP
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[85vh] p-0">
         <DialogHeader className="p-6 pb-0">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
               Enriched Clubs
@@ -344,6 +348,7 @@ const EnrichedClubsDialog = ({ jobId, open, onOpenChange }: EnrichedClubsDialogP
               </Button>
             )}
           </div>
+          {originalClub && <TranslationControls {...translation} />}
         </DialogHeader>
 
         <div className="flex h-[70vh]">

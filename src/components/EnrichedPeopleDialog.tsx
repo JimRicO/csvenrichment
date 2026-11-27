@@ -15,6 +15,8 @@ import PersonPhoto from "./person-intelligence/PersonPhoto";
 import PersonNews from "./person-intelligence/PersonNews";
 import PersonInsights from "./person-intelligence/PersonInsights";
 import ResearchSummary from "./person-intelligence/ResearchSummary";
+import TranslationControls from "./analysis/TranslationControls";
+import { PEOPLE_TRANSLATION_FIELDS, useAnalysisTranslation } from "@/hooks/useAnalysisTranslation";
 
 interface PreviousRole {
   title: string;
@@ -102,7 +104,9 @@ const SourceLink = ({ url }: { url: string | null }) => {
 const EnrichedPeopleDialog = ({ jobId, open, onOpenChange }: EnrichedPeopleDialogProps) => {
   const [people, setPeople] = useState<EnrichedPerson[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedPerson, setSelectedPerson] = useState<EnrichedPerson | null>(null);
+  const [originalPerson, setSelectedPerson] = useState<EnrichedPerson | null>(null);
+  const translation = useAnalysisTranslation(originalPerson, PEOPLE_TRANSLATION_FIELDS);
+  const selectedPerson = translation.displayed;
   const [citationsOpen, setCitationsOpen] = useState(false);
 
   useEffect(() => {
@@ -186,6 +190,7 @@ const EnrichedPeopleDialog = ({ jobId, open, onOpenChange }: EnrichedPeopleDialo
             <User className="h-5 w-5 text-primary" />
             Intelligence Dossiers
           </DialogTitle>
+          {originalPerson && <TranslationControls {...translation} />}
         </DialogHeader>
 
         <div className="flex h-[75vh]">

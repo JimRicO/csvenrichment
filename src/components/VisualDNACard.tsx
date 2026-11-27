@@ -13,6 +13,8 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import TranslationControls from "./analysis/TranslationControls";
+import { useAnalysisTranslation } from "@/hooks/useAnalysisTranslation";
  
  interface VisualDNA {
    color_palette?: string[];
@@ -329,16 +331,18 @@ const PostingFrequencyBreakdown = ({ details }: {
  };
  
  const VisualDNACard = ({
-   visualDna,
-   voiceDna,
-   ctltMatches,
+   visualDna: originalVisualDna,
+   voiceDna: originalVoiceDna,
+   ctltMatches: originalCtltMatches,
    invisibilityScore,
    invisibilityCategory,
    analyzedAt,
   postsAnalyzed,
   mediaUrls,
-  scoreFactors
+  scoreFactors: originalScoreFactors
  }: VisualDNACardProps) => {
+  const translation = useAnalysisTranslation({ visualDna: originalVisualDna, voiceDna: originalVoiceDna, ctltMatches: originalCtltMatches, scoreFactors: originalScoreFactors });
+  const { visualDna, voiceDna, ctltMatches, scoreFactors } = translation.displayed ?? {};
    const [showRawData, setShowRawData] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -377,6 +381,7 @@ const PostingFrequencyBreakdown = ({ details }: {
  
    return (
      <div className="space-y-6 p-6 rounded-xl neu-pressed">
+       <TranslationControls {...translation} />
        {/* Section 1: Score Header */}
        <div className="flex items-start justify-between">
          <div className="flex items-center gap-6">
