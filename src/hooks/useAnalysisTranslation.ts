@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
-export const PEOPLE_TRANSLATION_FIELDS = ['biography', 'job_title', 'department', 'context', 'previous_roles', 'education', 'notable_achievements', 'recent_news', 'notable_content', 'communication_style', 'key_interests', 'conversation_starters', 'quotes', 'research_summary'];
+export const PEOPLE_TRANSLATION_FIELDS = ['biography', 'job_title', 'department', 'reports_to', 'context', 'previous_roles', 'education', 'notable_achievements', 'recent_news', 'notable_content', 'communication_style', 'key_interests', 'conversation_starters', 'quotes', 'research_summary'];
 export const CLUB_TRANSLATION_FIELDS = ['description', 'attitude', 'aesthetics', 'perplexity_description', 'founder_info', 'instagram_bio', 'key_people', 'recent_activities', 'visual_dna', 'voice_dna', 'ctlt_matches', 'score_factors'];
 
 export function useAnalysisTranslation<T extends object>(original: T | null, fields?: string[]) {

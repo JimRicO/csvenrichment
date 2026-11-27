@@ -3,7 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { applyTranslations, collectTranslatableStrings, MAX_TRANSLATION_CHARS, MAX_TRANSLATION_STRINGS, parseTranslationArray } from './translation.ts';
 
-const BodySchema = z.object({ language: z.string().trim().min(2).max(60), content: z.unknown() });
+const BodySchema = z.object({ language: z.string().trim().min(2).max(60), content: z.record(z.unknown()) });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 Deno.serve(async (req) => {
@@ -18,7 +18,11 @@ Deno.serve(async (req) => {
     const client = createClient(url, anonKey);
     const { data: claims, error: authError } = await client.auth.getClaims(authorization.slice(7));
     if (authError || !claims?.claims?.sub || claims.claims.role !== 'authenticated') return json({ error: 'Sign in to translate results.' }, 401);
-    const parsed = BodySchema.safeParse(await req.json());
+    const requestBody = await req.text();
+    if (requestBody.length > 120000) return json({ error: 'This result is too large to translate at once.' }, 413);
+    let decoded;
+    try { decoded = JSON.parse(requestBody); } catch { return json({ error: 'Invalid JSON request.' }, 400); }
+    const parsed = BodySchema.safeParse(decoded);
     if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
     const { language, content } = parsed.data;
     const strings = collectTranslatableStrings(content);
