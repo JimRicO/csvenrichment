@@ -1,11 +1,9 @@
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { z } from 'npm:zod@3';
+import { MAX_RESEARCH_OUTPUT_TOKENS, parseResearchResponse, type IntelligenceProfile } from './research-response.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+const BodySchema = z.object({ job_id: z.string().min(1).max(255) });
 
 interface PeopleRow {
   id: string;
@@ -15,65 +13,8 @@ interface PeopleRow {
   status: string;
 }
 
-interface IntelligenceProfile {
-  identity: {
-    full_name: string | null;
-    aliases: string[];
-    photo_url: string | null;
-  };
-  current_role: {
-    title: string | null;
-    company: string | null;
-    department: string | null;
-    start_date: string | null;
-    reports_to: string | null;
-  };
-  biography: string | null;
-  career_history: Array<{
-    company: string;
-    title: string;
-    dates: string;
-    highlights: string[];
-  }>;
-  education: Array<{
-    institution: string;
-    degree: string;
-    field: string;
-    year: string | null;
-  }>;
-  public_presence: {
-    linkedin_url: string | null;
-    twitter_handle: string | null;
-    other_profiles: Record<string, string>;
-    website: string | null;
-    notable_content: string[];
-  };
-  recent_news: Array<{
-    headline: string;
-    source: string;
-    date: string;
-    url: string;
-  }>;
-  contact: {
-    email: string | null;
-    email_confidence: string | null;
-    email_pattern: string | null;
-    phone: string | null;
-    location: string | null;
-  };
-  insights: {
-    communication_style: string | null;
-    key_interests: string[];
-    conversation_starters: string[];
-    quotes: string[];
-  };
-  sources: string[];
-  research_summary: string | null;
-}
-
-async function callComprehensiveResearch(personName: string, context: string | null, apiKey: string): Promise<IntelligenceProfile> {
+async function callComprehensiveResearch(personName: string, context: string | null, apiKey: string): Promise<{ profile: IntelligenceProfile; recovered: boolean }> {
   const contextStr = context ? ` (${context})` : '';
-  const companyHint = context || '';
   
   console.log(`Calling Perplexity Comprehensive Intelligence Research for: ${personName}${contextStr}`);
   
@@ -113,7 +54,7 @@ OUTPUT FORMAT - Respond with this JSON structure only:
   "sources": ["all URLs used"],
   "research_summary": "Brief summary of research quality and any gaps"
 }`,
-      max_output_tokens: 4000
+      max_output_tokens: MAX_RESEARCH_OUTPUT_TOKENS
     }),
   });
 
@@ -131,12 +72,12 @@ OUTPUT FORMAT - Respond with this JSON structure only:
   }
   
   // Extract output_text from the agentic response format
-  let outputText = data.output_text || "";
-  if (!outputText && data.output) {
+  let outputText = typeof data.output_text === "string" ? data.output_text : "";
+  if (!outputText && Array.isArray(data.output)) {
     for (const item of data.output) {
-      if (item.type === "message" && item.content) {
+      if (item?.type === "message" && Array.isArray(item.content)) {
         for (const content of item.content) {
-          if (content.type === "output_text") {
+          if (content?.type === "output_text" && typeof content.text === "string") {
             outputText += content.text;
           }
         }
@@ -146,54 +87,33 @@ OUTPUT FORMAT - Respond with this JSON structure only:
 
   console.log(`Comprehensive research response length: ${outputText.length} chars`);
 
-  // Parse JSON from output
-  let parsedResult: IntelligenceProfile;
-  try {
-    const cleanedText = outputText.replace(/```json\n?|\n?```/g, '').trim();
-    parsedResult = JSON.parse(cleanedText);
-  } catch (parseError) {
-    console.error('Failed to parse comprehensive response:', parseError);
-    console.log('Raw response (first 500 chars):', outputText.substring(0, 500));
-    
-    // Return minimal result
-    parsedResult = {
-      identity: { full_name: null, aliases: [], photo_url: null },
-      current_role: { title: null, company: null, department: null, start_date: null, reports_to: null },
-      biography: null,
-      career_history: [],
-      education: [],
-      public_presence: { linkedin_url: null, twitter_handle: null, other_profiles: {}, website: null, notable_content: [] },
-      recent_news: [],
-      contact: { email: null, email_confidence: null, email_pattern: null, phone: null, location: null },
-      insights: { communication_style: null, key_interests: [], conversation_starters: [], quotes: [] },
-      sources: [],
-      research_summary: 'Failed to parse research results'
-    };
-  }
-
-  return parsedResult;
+  const result = parseResearchResponse(outputText);
+  if (result.recovered) console.warn('Recovered partial research dossier from truncated JSON; incomplete fields discarded');
+  return result;
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { job_id } = await req.json();
+    const parsedBody = BodySchema.safeParse(await req.json().catch(() => null));
 
-    if (!job_id) {
+    if (!parsedBody.success) {
       return new Response(
-        JSON.stringify({ error: 'job_id is required' }),
+        JSON.stringify({ error: 'A valid job_id is required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
+    const { job_id } = parsedBody.data;
     console.log(`People worker starting for job: ${job_id}`);
 
     // Initialize Supabase client
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!supabaseUrl || !supabaseKey) throw new Error('Database configuration is missing');
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Get API key
@@ -239,7 +159,7 @@ serve(async (req) => {
       // ========== Comprehensive Intelligence Research ==========
       console.log('Calling Perplexity Comprehensive Intelligence Research API...');
       
-      const result = await callComprehensiveResearch(row.person_name, row.context, PERPLEXITY_API_KEY);
+      const { profile: result, recovered } = await callComprehensiveResearch(row.person_name, row.context, PERPLEXITY_API_KEY);
       
       console.log(`Research complete. Sources: ${result.sources?.length || 0}`);
 
@@ -322,7 +242,7 @@ serve(async (req) => {
           
           // Sources and quality
           all_citations: result.sources || [],
-          confidence_score: result.sources?.length >= 5 ? 'high' : result.sources?.length >= 2 ? 'medium' : 'low',
+          confidence_score: recovered ? 'low' : result.sources?.length >= 5 ? 'high' : result.sources?.length >= 2 ? 'medium' : 'low',
           research_summary: result.research_summary || null
         });
 
@@ -347,6 +267,7 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           success: true,
+          partial: recovered,
           person_name: row.person_name,
           cost: estimatedCost,
           citations_found: result.sources?.length || 0,

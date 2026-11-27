@@ -1,0 +1,2 @@
+# Architecture rules
+- People research response parsing lives in the worker-local research-response module, with schema validation, conservative truncation recovery, and invalid-field isolation; this preserves complete facts without manufacturing missing content or saving blank successes.
